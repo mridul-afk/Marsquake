@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "marsquake"
+version = "0.1.0"
+description = "A reproducible InSight seismic waveform exploration starter"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "numpy>=1.24",
+  "scipy>=1.10",
+  "matplotlib>=3.7",
+  "obspy>=1.4",
+  "pandas>=2.0",
+]
+
+[project.scripts]
+marsquake = "marsquake.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+marsquake = ["web/*.html", "web/*.css", "web/*.js", "web/vendor/*.js"]

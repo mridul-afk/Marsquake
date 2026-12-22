@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MARSQUAKE — Interactive Seismic Simulator</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="space-bg" aria-hidden="true">
+    <div class="stars s1"></div>
+    <div class="stars s2"></div>
+    <div class="stars s3"></div>
+    <div class="nebula"></div>
+  </div>
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <div>
+        <h1>MARSQUAKE</h1>
+        <p class="tagline">Interactive marsquake simulator &amp; STA/LTA detector</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="playBtn" class="btn primary">▶ Play</button>
+      <button id="resetBtn" class="btn">⟲ Reset</button>
+      <span id="status" class="status">ready</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Controls -->
+    <aside class="panel controls" id="controls">
+      <h2>Source</h2>
+      <div class="field">
+        <label>Moment magnitude <b id="mw-val">3.0</b> M<sub>w</sub></label>
+        <input type="range" id="mw" min="1.5" max="6" step="0.1" value="3.0" />
+      </div>
+      <div class="field">
+        <label>Epicentral distance <b id="distance-val">25</b>°</label>
+        <input type="range" id="distance" min="1" max="160" step="1" value="25" />
+      </div>
+      <div class="field">
+        <label>Focal depth <b id="depth-val">20</b> km</label>
+        <input type="range" id="depth" min="0" max="120" step="1" value="20" />
+      </div>
+
+      <h2>Noise &amp; structure</h2>
+      <div class="field">
+        <label>Ambient noise <b id="noise-val">0.04</b></label>
+        <input type="range" id="noise" min="0" max="0.3" step="0.005" value="0.04" />
+      </div>
+      <div class="field">
+        <label>Scattering coda <b id="coda-val">0.6</b></label>
+        <input type="range" id="coda" min="0" max="1.5" step="0.05" value="0.6" />
+      </div>
+      <div class="field">
+        <label>Attenuation Q <b id="q-val">600</b></label>
+        <input type="range" id="q" min="50" max="1500" step="10" value="600" />
+      </div>
+
+      <h2>Detector (STA/LTA)</h2>
+      <div class="field">
+        <label>STA window <b id="sta-val">1.0</b> s</label>
+        <input type="range" id="sta" min="0.5" max="5" step="0.1" value="1.0" />
+      </div>
+      <div class="field">
+        <label>LTA window <b id="lta-val">10</b> s</label>
+        <input type="range" id="lta" min="5" max="60" step="1" value="10" />
+      </div>
+      <div class="field">
+        <label>Trigger (on) <b id="on-val">3.5</b></label>
+        <input type="range" id="on" min="1.5" max="8" step="0.1" value="3.5" />
+      </div>
+      <div class="field">
+        <label>De-trigger (off) <b id="off-val">1.0</b></label>
+        <input type="range" id="off" min="0.5" max="4" step="0.1" value="1.0" />
+      </div>
+      <div class="field checkbox">
+        <label><input type="checkbox" id="bandpass" /> Bandpass 0.3–5&nbsp;Hz</label>
+      </div>
+
+      <div class="field">
+        <button id="csvBtn" class="btn wide">⤓ Download waveform CSV</button>
+      </div>
+      <p class="disclaimer">
+        Simplified teaching model — not validated Mars synthetics. A trigger is a
+        <em>candidate</em>, not a confirmed marsquake.
+      </p>
+    </aside>
+
+    <!-- Visuals -->
+    <section class="stage">
+      <div class="panel mars-panel">
+        <div class="panel-head">
+          <h2>Mars &amp; seismic wavefronts</h2>
+          <span class="panel-sub" id="mars-sub">drag to rotate · scroll to zoom</span>
+        </div>
+        <div class="view-toolbar">
+          <div class="view-switch" role="tablist" aria-label="Viewing perspective">
+            <button class="view-btn active" data-view="globe">Globe 3D</button>
+            <button class="view-btn" data-view="interior">Interior</button>
+            <button class="view-btn" data-view="map">Map</button>
+          </div>
+          <div class="zoom-ctl">
+            <button id="zoomOut" class="zbtn" title="Zoom out" aria-label="Zoom out">−</button>
+            <button id="zoomIn" class="zbtn" title="Zoom in" aria-label="Zoom in">+</button>
+            <button id="zoomReset" class="zbtn" title="Reset view" aria-label="Reset view">⟲</button>
+          </div>
+        </div>
+        <div class="view-stack" id="viewStack">
+          <canvas id="marsCanvas"></canvas>
+          <canvas id="view2d" class="hidden"></canvas>
+        </div>
+      </div>
+
+      <div class="panel wave-panel">
+        <div class="panel-head">
+          <h2>Simulated seismogram (vertical)</h2>
+          <span class="panel-sub">proxy ground velocity · elapsed time (s)</span>
+        </div>
+        <canvas id="waveCanvas" width="900" height="240"></canvas>
+
+        <div class="panel-head">
+          <h2>STA/LTA characteristic function</h2>
+          <span class="panel-sub" id="cf-sub">candidate windows shaded</span>
+        </div>
+        <canvas id="cfCanvas" width="900" height="200"></canvas>
+      </div>
+    </section>
+
+    <!-- Readouts -->
+    <aside class="panel readouts">
+      <h2>Readouts</h2>
+      <div class="stat"><span>P arrival</span><b id="r-p">—</b></div>
+      <div class="stat"><span>S arrival</span><b id="r-s">—</b></div>
+      <div class="stat"><span>S − P time</span><b id="r-sp">—</b></div>
+      <div class="stat"><span>Surface arrival</span><b id="r-surf">—</b></div>
+      <div class="stat"><span>Arc length</span><b id="r-arc">—</b></div>
+      <div class="stat"><span>Seismic moment</span><b id="r-m0">—</b></div>
+      <div class="stat"><span>Peak amplitude</span><b id="r-peak">—</b></div>
+      <div class="stat"><span>Peak SNR</span><b id="r-snr">—</b></div>
+      <div class="stat highlight"><span>Candidate events</span><b id="r-events">—</b></div>
+      <div class="stat"><span>Record length</span><b id="r-dur">—</b></div>
+
+      <h2>Detected candidates</h2>
+      <div id="event-list" class="event-list"><p class="muted">none yet</p></div>
+    </aside>
+  </main>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="globe.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
